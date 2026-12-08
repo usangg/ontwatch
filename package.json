@@ -1,0 +1,45 @@
+{
+  "name": "ontwatch",
+  "version": "0.1.0",
+  "description": "Инвентарь ONT и здоровье оптики PON/EPON: уровни Rx/Tx, оптический бюджет, деградация и диагностика.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "demo": "cross-env DEMO=1 node src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "ont",
+    "onu",
+    "pon",
+    "gpon",
+    "epon",
+    "snmp",
+    "monitoring",
+    "optical",
+    "isp",
+    "network"
+  ],
+  "author": "usangg (https://github.com/usangg)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/usangg/ontwatch.git"
+  },
+  "homepage": "https://github.com/usangg/ontwatch#readme",
+  "bugs": {
+    "url": "https://github.com/usangg/ontwatch/issues"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "net-snmp": "^3.20.0"
+  },
+  "devDependencies": {
+    "cross-env": "^7.0.3"
+  }
+}

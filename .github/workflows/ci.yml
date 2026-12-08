@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test · node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  demo:
+    name: demo smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start demo
+        run: |
+          DEMO=1 PORT=8081 node src/server.js &
+          echo $! > server.pid
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8081/healthz > health.json; then break; fi
+            sleep 0.5
+          done
+          cat health.json
+          node -e "const h=require('./health.json'); if(!h.ok||!h.demo) process.exit(1)"
+      - name: Check state and UI
+        run: |
+          curl -fsS http://127.0.0.1:8081/api/state -o state.json
+          curl -fsS http://127.0.0.1:8081/ -o index.html
+          node -e "const s=require('./state.json'); if(s.olts.length!==3||s.onts.length!==48) throw new Error('unexpected demo inventory')"
+          grep -q 'ontwatch' index.html
+          grep -q 'Калькулятор оптического бюджета' index.html
+      - name: Stop demo
+        if: always()
+        run: kill "$(cat server.pid)" 2>/dev/null || true
+
+  docker:
+    name: docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: ontwatch:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

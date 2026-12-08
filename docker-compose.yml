@@ -1,0 +1,20 @@
+services:
+  ontwatch:
+    build: .
+    image: ontwatch:latest
+    container_name: ontwatch
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      DEMO: "1"
+      PORT: "8080"
+      HISTORY_POINTS: "72"
+      # ONTWATCH_PASSWORD: "change-me"
+    # Для live-режима вместо DEMO=1:
+    # environment:
+    #   INVENTORY_FILE: /app/data/inventory.json
+    #   ONT_RX_OID: "1.3.6.1.4.1.2011.6.128.1.1.2.51.1.4"
+    #   ONT_TX_OID: "1.3.6.1.4.1.2011.6.128.1.1.2.51.1.3"
+    # volumes:
+    #   - ./data:/app/data

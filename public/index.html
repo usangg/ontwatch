@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ontwatch — оптика PON под контролем</title>
+  <meta name="description" content="Инвентарь ONT и здоровье оптики PON/EPON: уровни Rx/Tx, оптический бюджет, деградация и диагностика до звонка абонента.">
+  <meta name="theme-color" content="#070a11">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M8 22V10M8 16h7a6 6 0 0 0 6-6M15 16a6 6 0 0 1 6 6' stroke='%235eead4' stroke-width='2.4' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='24' cy='10' r='2.4' fill='%237c9cff'/%3E%3Ccircle cx='24' cy='22' r='2.4' fill='%2334d399'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <div class="glow glow-a"></div>
+    <div class="glow glow-b"></div>
+    <div class="glow glow-c"></div>
+    <div class="grid"></div>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="ontwatch — на главную">
+      <span class="brand-mark">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M8 23V9M8 16h7a6 6 0 0 0 6-6M15 16a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="24" cy="10" r="2.6" fill="#7c9cff"/>
+          <circle cx="24" cy="22" r="2.6" fill="#34d399"/>
+        </svg>
+      </span>
+      <span class="brand-text">ontwatch<span class="brand-dot">.</span></span>
+      <span class="brand-ver">v0.1</span>
+    </a>
+
+    <nav class="topnav" aria-label="Разделы">
+      <a href="#overview">обзор</a>
+      <a href="#problems">проблемы</a>
+      <a href="#olts">OLT</a>
+      <a href="#inventory">инвентарь</a>
+      <a href="#calculator">бюджет</a>
+    </nav>
+
+    <div class="top-actions">
+      <span class="badge badge-demo hidden" id="demoBadge">demo</span>
+      <span class="live" id="liveState">
+        <span class="live-dot"></span>
+        <span id="liveText">подключение…</span>
+      </span>
+      <button class="btn btn-ghost" id="refreshBtn" type="button" title="Обновить снимок">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 8.3A6.5 6.5 0 1 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M16.6 4.3v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>обновить</span>
+      </button>
+      <button class="btn btn-primary" id="addOltBtn" type="button">
+        <span class="plus">+</span> OLT
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" id="overview">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> PON · EPON · XGS-PON</p>
+        <h1>Оптика под контролем.<br><em>Проблемы — до звонка абонента.</em></h1>
+        <p class="lead">
+          Инвентарь ONT, уровни Rx/Tx, расчёт оптического бюджета и диагностика
+          в одном экране. Видно не только «кто упал», но и <strong>почему</strong>:
+          питание, LOS, авторизация или деградация линии.
+        </p>
+        <div class="hero-meta">
+          <span class="meta-chip"><b id="metaOlts">—</b> OLT</span>
+          <span class="meta-chip"><b id="metaOnts">—</b> ONT</span>
+          <span class="meta-chip"><b id="metaUpdated">—</b> последний опрос</span>
+        </div>
+      </div>
+
+      <aside class="health-card">
+        <div class="health-head">
+          <span class="panel-kicker">здоровье сети</span>
+          <span class="health-trend" id="healthTrend">—</span>
+        </div>
+        <div class="health-body">
+          <div class="donut" id="healthDonut">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="donut-track" cx="60" cy="60" r="48"/>
+              <circle class="donut-value" id="donutValue" cx="60" cy="60" r="48"/>
+            </svg>
+            <div class="donut-label">
+              <strong id="healthPct">—</strong>
+              <span>в сети</span>
+            </div>
+          </div>
+          <ul class="health-legend" id="healthLegend">
+            <li><span class="dot ok"></span><span>в сети</span><b>—</b></li>
+            <li><span class="dot warn"></span><span>деградация</span><b>—</b></li>
+            <li><span class="dot bad"></span><span>не в сети</span><b>—</b></li>
+          </ul>
+        </div>
+        <div class="health-foot">
+          <span>средний Rx</span>
+          <b id="healthAvg">—</b>
+          <span class="sep"></span>
+          <span>худший</span>
+          <b id="healthWorst">—</b>
+        </div>
+      </aside>
+    </section>
+
+    <section class="kpis" id="kpis" aria-label="Ключевые показатели"></section>
+
+    <section class="duo">
+      <article class="panel panel-problems" id="problems">
+        <header class="panel-head">
+          <div>
+            <span class="panel-kicker">требует внимания</span>
+            <h2>Проблемные ONT</h2>
+          </div>
+          <div class="panel-head-right">
+            <span class="count-pill" id="problemCount">0</span>
+            <button class="link-btn" id="showAllProblems" type="button">все →</button>
+          </div>
+        </header>
+        <div class="issue-list" id="issueList"></div>
+      </article>
+
+      <article class="panel panel-fleet" id="fleet">
+        <header class="panel-head">
+          <div>
+            <span class="panel-kicker">распределение</span>
+            <h2>Качество оптики</h2>
+          </div>
+          <span class="muted-note">Rx по всем ONT</span>
+        </header>
+        <div class="rx-bands" id="rxBands"></div>
+        <div class="olt-bars" id="oltBars"></div>
+      </article>
+    </section>
+
+    <section class="panel panel-olts" id="olts">
+      <header class="panel-head">
+        <div>
+          <span class="panel-kicker">инфраструктура</span>
+          <h2>OLT и PON-порты</h2>
+        </div>
+        <div class="panel-head-right">
+          <span class="muted-note" id="oltsNote">—</span>
+        </div>
+      </header>
+      <div class="olt-grid" id="oltGrid"></div>
+    </section>
+
+    <section class="panel panel-inventory" id="inventory">
+      <header class="panel-head inventory-head">
+        <div>
+          <span class="panel-kicker">инвентарь</span>
+          <h2>Все ONT</h2>
+        </div>
+        <div class="inventory-tools">
+          <div class="search">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13.2 13.2 3.4 3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <input id="searchInput" type="search" placeholder="Серийник, адрес, абонент…" autocomplete="off">
+          </div>
+          <div class="segmented" id="statusFilter" role="tablist" aria-label="Фильтр по статусу">
+            <button type="button" data-filter="all" class="active">все <span id="countAll">0</span></button>
+            <button type="button" data-filter="online">online <span id="countOnline">0</span></button>
+            <button type="button" data-filter="degraded">degraded <span id="countDegraded">0</span></button>
+            <button type="button" data-filter="offline">offline <span id="countOffline">0</span></button>
+          </div>
+          <div class="select-wrap">
+            <select id="sortSelect" aria-label="Сортировка">
+              <option value="status">по проблемам</option>
+              <option value="rx">по Rx</option>
+              <option value="alias">по имени</option>
+              <option value="olt">по OLT</option>
+            </select>
+          </div>
+        </div>
+      </header>
+      <div class="table-wrap">
+        <table class="ont-table">
+          <thead>
+            <tr>
+              <th>ONT</th>
+              <th>OLT / порт</th>
+              <th>статус</th>
+              <th class="num">Rx</th>
+              <th class="num">Tx</th>
+              <th>бюджет</th>
+              <th class="num">линия</th>
+              <th>проблема</th>
+            </tr>
+          </thead>
+          <tbody id="ontRows"></tbody>
+        </table>
+        <div class="table-empty hidden" id="tableEmpty">Ничего не найдено. Сбрось фильтр или поиск.</div>
+      </div>
+      <footer class="panel-foot">
+        <span id="tableFoot">—</span>
+        <span class="legend-inline">
+          <span class="dot ok"></span> online
+          <span class="dot warn"></span> degraded
+          <span class="dot bad"></span> offline
+        </span>
+      </footer>
+    </section>
+
+    <section class="panel panel-calculator" id="calculator">
+      <header class="panel-head">
+        <div>
+          <span class="panel-kicker">what-if</span>
+          <h2>Калькулятор оптического бюджета</h2>
+        </div>
+        <span class="muted-note">прикинь линию до выезда</span>
+      </header>
+      <div class="calc-grid">
+        <form class="calc-form" id="calcForm">
+          <div class="field-row">
+            <label class="field">
+              <span>Технология</span>
+              <select name="technology">
+                <option value="GPON">GPON</option>
+                <option value="EPON">EPON</option>
+                <option value="XGS-PON">XGS-PON</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Сплиттер</span>
+              <select name="splitterRatio">
+                <option value="2">1:2</option>
+                <option value="4">1:4</option>
+                <option value="8">1:8</option>
+                <option value="16" selected>1:16</option>
+                <option value="32">1:32</option>
+                <option value="64">1:64</option>
+              </select>
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Tx OLT, dBm</span>
+              <input name="oltTxDbm" type="number" step="0.1" value="3.5">
+            </label>
+            <label class="field">
+              <span>Волокно, км</span>
+              <input name="fiberKm" type="number" step="0.1" min="0" max="80" value="3.2">
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Сварки</span>
+              <input name="splices" type="number" step="1" min="0" max="40" value="2">
+            </label>
+            <label class="field">
+              <span>Коннекторы</span>
+              <input name="connectors" type="number" step="1" min="0" max="20" value="2">
+            </label>
+          </div>
+          <label class="field">
+            <span>Измеренный Rx, dBm <i>необязательно</i></span>
+            <input name="rxDbm" type="number" step="0.1" min="-60" max="10" value="-13.1">
+          </label>
+          <p class="calc-hint">Потери: сплиттер + волокно 0.35 дБ/км + сварка 0.1 дБ + коннектор 0.5 дБ.</p>
+        </form>
+
+        <div class="calc-result" id="calcResult">
+          <div class="calc-main">
+            <span class="panel-kicker">расчётный Rx</span>
+            <strong id="calcExpected">—</strong>
+            <span class="calc-verdict" id="calcVerdict">—</span>
+          </div>
+          <div class="calc-facts">
+            <div><span>запас до чувствительности</span><b id="calcMargin">—</b></div>
+            <div><span>измерено − расчёт</span><b id="calcDelta">—</b></div>
+            <div><span>суммарные потери</span><b id="calcLoss">—</b></div>
+          </div>
+          <div class="waterfall" id="calcWaterfall"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="footer-brand">
+        <span class="footer-spark"></span>
+        <span><b>ontwatch</b> — демо PON-сети без доступа к железу.</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/usangg/ontwatch" target="_blank" rel="noreferrer">github</a>
+        <a href="https://github.com/usangg" target="_blank" rel="noreferrer">usangg</a>
+        <a href="https://danila.bibibubuaboba.fun/" target="_blank" rel="noreferrer">данила</a>
+      </div>
+      <span class="footer-note">read-only · MIT · v0.1</span>
+    </footer>
+  </main>
+
+  <dialog class="drawer" id="ontDialog">
+    <div class="drawer-body" id="ontDetail"></div>
+  </dialog>
+
+  <dialog class="modal" id="oltDialog">
+    <form method="dialog" class="modal-card" id="oltForm">
+      <header class="modal-head">
+        <div>
+          <span class="panel-kicker">подключение</span>
+          <h2>Добавить OLT</h2>
+        </div>
+        <button class="icon-btn" value="cancel" type="submit" aria-label="Закрыть">✕</button>
+      </header>
+      <p class="modal-note" id="oltNote">
+        Нужен read-only SNMP. Для Huawei профиль оптики уже встроен; для остальных
+        укажи OID через <code>ONT_RX_OID</code> и <code>ONT_TX_OID</code>.
+      </p>
+      <div class="field-row">
+        <label class="field"><span>Имя</span><input name="name" placeholder="OLT-04 · Запад" maxlength="64"></label>
+        <label class="field"><span>Вендор</span>
+          <select name="vendor">
+            <option value="huawei">Huawei</option>
+            <option value="zte">ZTE</option>
+            <option value="bdcom">BDCOM</option>
+            <option value="eltex">Eltex</option>
+            <option value="generic">другой</option>
+          </select>
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>IP / host</span><input name="host" placeholder="10.10.0.14" required></label>
+        <label class="field"><span>SNMP community</span><input name="community" placeholder="readonly" required autocomplete="off"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>Технология</span>
+          <select name="technology">
+            <option value="GPON">GPON</option>
+            <option value="EPON">EPON</option>
+            <option value="XGS-PON">XGS-PON</option>
+          </select>
+        </label>
+        <label class="field"><span>Интервал, сек</span><input name="interval" type="number" min="15" max="3600" value="60"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>Локация</span><input name="location" placeholder="АРТУС · Запад" maxlength="80"></label>
+        <label class="field"><span>Версия</span>
+          <select name="version"><option value="2c">SNMPv2c</option><option value="1">SNMPv1</option></select>
+        </label>
+      </div>
+      <footer class="modal-actions">
+        <span class="modal-error" id="oltError"></span>
+        <button class="btn btn-ghost" value="cancel" type="submit">отмена</button>
+        <button class="btn btn-primary" value="default" type="submit" id="oltSubmit">подключить</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
